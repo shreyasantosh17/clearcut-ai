@@ -2,3 +2,5 @@ fastapi==0.165.0
 uvicorn==0.55.0
 pydantic-settings==2.16.3
 python-multipart==0.0.34
+rembg[cpu]==2.0.88
+pillow==13.0.0

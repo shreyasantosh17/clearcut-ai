@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-api_v1_router = APIRouter()
+from app.api.v1.routes.images import router as images_router
 
-# Future v1 product routers (e.g., images, jobs, auth) will be registered here:
-# api_v1_router.include_router(images_router, prefix="/images", tags=["images"])
+api_v1_router = APIRouter()
+api_v1_router.include_router(images_router)

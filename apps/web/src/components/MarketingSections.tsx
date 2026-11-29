@@ -1,0 +1,353 @@
+import {
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Cpu,
+  Download,
+  Layers,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Upload,
+  Zap,
+} from "lucide-react";
+import { BrandMark } from "./Header";
+
+const STEPS = [
+  {
+    step: "01",
+    title: "Upload your photo",
+    description:
+      "Drop in any JPEG, PNG, or WEBP photo up to 10 MB.",
+    badge: "JPEG · PNG · WEBP",
+    icon: Upload,
+  },
+  {
+    step: "02",
+    title: "AI finds your subject",
+    description:
+      "AI automatically finds your subject and removes the background in seconds.",
+    badge: "Smart AI Cutout",
+    icon: Cpu,
+  },
+  {
+    step: "03",
+    title: "Inspect & download PNG",
+    description:
+      "Compare before and after on different backgrounds, then download a clean PNG.",
+    badge: "Transparent PNG",
+    icon: Download,
+  },
+];
+
+const USE_CASES = [
+  {
+    tag: "Commerce",
+    title: "E-commerce product shots",
+    description:
+      "Turn cluttered table or studio photos into clean transparent cutouts for storefronts and catalogs.",
+    badgeClass: "border-orange-500/30 bg-orange-500/10 text-orange-300",
+    icon: ShoppingBag,
+  },
+  {
+    tag: "Portraits",
+    title: "Profiles & team avatars",
+    description:
+      "Lift headshots cleanly onto brand colors, presentation slides, or company directory pages.",
+    badgeClass: "border-white/15 bg-white/[0.06] text-zinc-200",
+    icon: Camera,
+  },
+  {
+    tag: "Creative",
+    title: "Marketing & social assets",
+    description:
+      "Grab clean foreground cutouts ready for hero banners, thumbnails, and ad compositions.",
+    badgeClass: "border-orange-500/30 bg-orange-500/10 text-orange-300",
+    icon: Sparkles,
+  },
+];
+
+export function MarketingSections() {
+  return (
+    <>
+      {/* How It Works */}
+      <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F97316]">
+            How It Works
+          </p>
+          <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            From raw photo to clean cutout in three steps
+          </h2>
+          <p className="mt-2.5 text-sm text-zinc-400 sm:text-base">
+            No complex masks or manual lasso tools—just upload, inspect, and download.
+          </p>
+        </div>
+
+        <div className="relative mt-12 grid gap-6 md:grid-cols-3">
+          {/* Desktop step connector */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[16%] right-[16%] top-11 hidden h-px border-t border-dashed border-orange-500/35 md:block"
+          />
+
+          {STEPS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.step}
+                className="relative flex flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#111116] p-6 shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-500/35"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-orange-500/15 text-[#FB923C] ring-1 ring-orange-500/30">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-300">
+                      STEP {item.step}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 text-base font-semibold text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                    {item.description}
+                  </p>
+                </div>
+
+                <div className="mt-5 border-t border-white/[0.07] pt-3.5">
+                  <span className="text-xs font-medium text-zinc-300">
+                    {item.badge}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Features Dark Bento Grid */}
+      <section id="features" className="border-y border-white/[0.07] bg-[#0C0C10]">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F97316]">
+              Features
+            </p>
+            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Crafted like a studio tool, built to stay fast
+            </h2>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-12">
+            {/* Bento Card 1: Wide Spotlight */}
+            <div className="flex flex-col justify-between rounded-3xl border border-orange-500/25 bg-gradient-to-br from-[#19130F] via-[#121217] to-[#111116] p-6 shadow-xl sm:p-7 md:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/15 text-[#FB923C] ring-1 ring-orange-500/30">
+                  <Layers className="h-5 w-5" />
+                </span>
+                <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold text-orange-300">
+                  Clean Transparency
+                </span>
+              </div>
+
+              <div className="mt-6">
+                <h3 className="text-lg font-bold tracking-tight text-white">
+                  Crisp transparent PNG downloads
+                </h3>
+                <p className="mt-2 max-w-lg text-sm leading-relaxed text-zinc-400">
+                  Every download preserves a clean transparent background and upright orientation, ready to drop straight into slides, designs, or storefronts.
+                </p>
+              </div>
+
+              {/* Mini checkerboard cutout motif */}
+              <div className="mt-6 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-3">
+                <div className="checkerboard-dark flex h-12 w-20 shrink-0 items-center justify-center rounded-xl border border-white/[0.1]">
+                  <div className="h-6 w-6 rounded-full bg-gradient-to-br from-[#FDBA74] to-[#EA580C] shadow-md shadow-orange-500/30" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-xs font-semibold text-white">
+                    clearcut-output.png
+                  </p>
+                  <p className="text-xs text-zinc-400">
+                    Ready-to-use transparent background
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Bento Card 2: Security & Cleanup */}
+            <div className="flex flex-col justify-between rounded-3xl border border-white/[0.1] bg-[#14141B] p-6 shadow-xl sm:p-7 md:col-span-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[#FB923C] ring-1 ring-white/[0.1]">
+                  <ShieldCheck className="h-5 w-5" />
+                </span>
+                <span className="rounded-full border border-white/[0.12] bg-white/[0.05] px-3 py-1 text-[11px] font-semibold text-zinc-200">
+                  Upload Safety
+                </span>
+              </div>
+
+              <div className="mt-6">
+                <h3 className="text-lg font-bold tracking-tight text-white">
+                  Your image is checked before processing
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                  Uploaded photos are checked for a valid image format, file size, and safe dimensions, and temporary files are automatically deleted after processing.
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-2">
+                <span className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                  Format & size check
+                </span>
+                <span className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                  Auto temp cleanup
+                </span>
+              </div>
+            </div>
+
+            {/* Bento Card 3: Browser Ease */}
+            <div className="flex flex-col justify-between rounded-3xl border border-white/[0.09] bg-[#111116] p-6 sm:p-7 md:col-span-5">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[#FB923C] ring-1 ring-white/[0.08]">
+                <Zap className="h-5 w-5" />
+              </span>
+              <div className="mt-5">
+                <h3 className="text-base font-bold text-white">
+                  No software to install
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                  Works straight in your browser—upload any supported photo and get a clean cutout in seconds with zero setup.
+                </p>
+              </div>
+            </div>
+
+            {/* Bento Card 4: QA Comparison */}
+            <div className="flex flex-col justify-between rounded-3xl border border-white/[0.09] bg-gradient-to-br from-[#14141A] via-[#111116] to-[#1A130F] p-6 sm:p-7 md:col-span-7">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/15 text-[#FB923C] ring-1 ring-orange-500/30">
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="checkerboard-dark h-4 w-4 rounded-full border border-white/25" />
+                  <span className="h-4 w-4 rounded-full border border-white/25 bg-white" />
+                  <span className="h-4 w-4 rounded-full border border-white/25 bg-[#09090B]" />
+                  <span className="h-4 w-4 rounded-full border border-white/25 bg-orange-100" />
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <h3 className="text-base font-bold text-white">
+                  Interactive before/after inspection
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                  Scrub smoothly between original and cutout or switch to side-by-side comparison across transparent, white, dark, and warm backdrops before downloading.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Use Cases */}
+      <section id="use-cases" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F97316]">
+            Use Cases
+          </p>
+          <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            Built for everyday visual workflows
+          </h2>
+        </div>
+
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {USE_CASES.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="group rounded-2xl border border-white/[0.09] bg-[#111116] p-6 shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-500/35"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/15 text-[#FB923C] ring-1 ring-orange-500/25 transition-transform duration-200 group-hover:scale-105">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${item.badgeClass}`}
+                  >
+                    {item.tag}
+                  </span>
+                </div>
+                <h3 className="mt-5 text-base font-semibold text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                  {item.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Final CTA with Subtle Ambient Orange Glow */}
+      <section className="relative overflow-hidden px-4 pb-16 pt-4 sm:px-6 sm:pb-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[300px] w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(249,115,22,0.16)_0%,rgba(234,88,12,0.05)_48%,transparent_72%)] blur-3xl"
+        />
+        <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-6 rounded-3xl border border-white/[0.1] bg-[#111116]/90 px-6 py-9 text-center shadow-2xl sm:flex-row sm:px-10 sm:text-left">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+              Ready to remove your next background?
+            </h2>
+            <p className="mt-1.5 text-sm text-zinc-400">
+              Upload an image and download a clean transparent PNG in seconds.
+            </p>
+          </div>
+          <a
+            href="#workspace"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] px-6 py-3 text-sm font-semibold text-[#160A03] shadow-lg shadow-orange-500/25 transition-all duration-200 hover:brightness-110 hover:shadow-xl hover:shadow-orange-500/35 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDBA74] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111116]"
+          >
+            Upload Your Image
+            <ArrowRight className="h-4 w-4" />
+          </a>
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="mt-auto border-t border-white/[0.08] bg-[#09090B]">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
+        <div className="flex items-center gap-3">
+          <BrandMark />
+          <div>
+            <p className="text-sm font-bold text-white">
+              ClearCut <span className="text-[#F97316]">AI</span>
+            </p>
+            <p className="text-xs text-zinc-400">
+              Remove the background. Keep what matters.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-zinc-400">
+          <a href="#workspace" className="transition-colors hover:text-white">
+            Remove Background
+          </a>
+          <a href="#how-it-works" className="transition-colors hover:text-white">
+            How It Works
+          </a>
+          <a href="#features" className="transition-colors hover:text-white">
+            Features
+          </a>
+          <a href="#use-cases" className="transition-colors hover:text-white">
+            Use Cases
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+}

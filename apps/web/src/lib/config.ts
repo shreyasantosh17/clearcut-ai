@@ -1,0 +1,20 @@
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  "http://127.0.0.1:8000";
+
+export const REMOVE_BACKGROUND_ENDPOINT = `${API_BASE_URL}/api/v1/images/remove-background`;
+
+const parsedMaxMb = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_SIZE_MB);
+export const MAX_UPLOAD_SIZE_MB =
+  Number.isFinite(parsedMaxMb) && parsedMaxMb > 0 ? parsedMaxMb : 10;
+
+export const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
+export const MAX_IMAGE_DIMENSION = 4096;
+
+export const ACCEPTED_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+
+export const ACCEPTED_FILE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
