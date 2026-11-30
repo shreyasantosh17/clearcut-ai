@@ -9,7 +9,12 @@ export const MAX_UPLOAD_SIZE_MB =
   Number.isFinite(parsedMaxMb) && parsedMaxMb > 0 ? parsedMaxMb : 10;
 
 export const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-export const MAX_IMAGE_DIMENSION = 4096;
+
+const parsedMaxDimension = Number(process.env.NEXT_PUBLIC_MAX_IMAGE_DIMENSION);
+export const MAX_IMAGE_DIMENSION =
+  Number.isFinite(parsedMaxDimension) && parsedMaxDimension > 0
+    ? parsedMaxDimension
+    : 4096;
 
 export const ACCEPTED_MIME_TYPES = [
   "image/jpeg",

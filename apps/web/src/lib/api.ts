@@ -1,4 +1,4 @@
-import { REMOVE_BACKGROUND_ENDPOINT } from "./config";
+import { MAX_UPLOAD_SIZE_MB, REMOVE_BACKGROUND_ENDPOINT } from "./config";
 
 interface ApiErrorPayload {
   detail?: string;
@@ -21,7 +21,10 @@ export async function removeBackground(file: File): Promise<Blob> {
   }
 
   if (!response.ok) {
-    let message = `Processing failed (HTTP ${response.status}). Please try another image.`;
+    let message =
+      response.status === 413
+        ? `File is too large. Maximum allowed size is ${MAX_UPLOAD_SIZE_MB} MB.`
+        : `Processing failed (HTTP ${response.status}). Please try another image.`;
     try {
       const payload = (await response.json()) as ApiErrorPayload;
       if (typeof payload.detail === "string" && payload.detail.trim().length > 0) {

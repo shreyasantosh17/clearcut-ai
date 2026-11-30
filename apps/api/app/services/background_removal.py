@@ -1,4 +1,5 @@
 from io import BytesIO
+import os
 from pathlib import Path
 import threading
 from typing import Any, Protocol
@@ -7,6 +8,17 @@ import numpy as np
 from PIL import Image
 
 from app.core.config import settings
+
+
+def configure_serverless_caches() -> None:
+    """Ensure rembg and Numba use writable /tmp cache paths on Vercel."""
+    if os.getenv("VERCEL"):
+        os.environ.setdefault("REMBG_HOME", "/tmp/.rembg")
+        os.environ.setdefault("U2NET_HOME", "/tmp/.rembg")
+        os.environ.setdefault("NUMBA_CACHE_DIR", "/tmp/.numba")
+
+
+configure_serverless_caches()
 
 
 class BackgroundRemovalError(Exception):
@@ -74,6 +86,7 @@ class RembgBackgroundRemover:
 
     def _load_rembg_api(self) -> tuple[Any, Any]:
         """Lazily import rembg so app startup and /health stay fast."""
+        configure_serverless_caches()
         from rembg import new_session, remove
 
         return new_session, remove

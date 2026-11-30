@@ -11,6 +11,7 @@ from app.main import app
 from app.services.background_removal import (
     BackgroundRemovalError,
     RembgBackgroundRemover,
+    configure_serverless_caches,
 )
 from app.services.storage import LocalTempStorageService
 
@@ -196,12 +197,38 @@ async def test_handles_ai_failure_without_exposing_paths(
     assert list((tmp_path / "uploads").glob("*")) == []
 
 
-def test_ai_config_defaults() -> None:
+def test_ai_config_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VERCEL", raising=False)
     fresh = Settings(_env_file=None)
     assert fresh.AI_MODEL_NAME == "isnet-general-use"
     assert fresh.AI_FALLBACK_MODEL_NAME == "u2netp"
     assert fresh.AI_CLEANUP_SHADOW_HALOS is False
     assert fresh.AI_MAX_CONCURRENT_JOBS == 1
+    assert fresh.MAX_UPLOAD_SIZE_MB == 10
+    assert fresh.MAX_IMAGE_WIDTH == 4096
+    assert fresh.MAX_IMAGE_HEIGHT == 4096
+    assert fresh.LOCAL_STORAGE_PATH == "./local_storage"
+
+
+def test_vercel_serverless_defaults_and_caches(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("REMBG_HOME", raising=False)
+    monkeypatch.delenv("U2NET_HOME", raising=False)
+    monkeypatch.delenv("NUMBA_CACHE_DIR", raising=False)
+
+    vercel_settings = Settings(_env_file=None)
+    assert vercel_settings.MAX_UPLOAD_SIZE_MB == 4
+    assert vercel_settings.MAX_IMAGE_WIDTH == 2560
+    assert vercel_settings.MAX_IMAGE_HEIGHT == 2560
+    assert vercel_settings.LOCAL_STORAGE_PATH == "/tmp/clearcut_uploads"
+    assert vercel_settings.resolved_local_storage_path.as_posix() == "/tmp/clearcut_uploads"
+
+    configure_serverless_caches()
+    import os
+
+    assert os.environ["REMBG_HOME"] == "/tmp/.rembg"
+    assert os.environ["U2NET_HOME"] == "/tmp/.rembg"
+    assert os.environ["NUMBA_CACHE_DIR"] == "/tmp/.numba"
 
 
 def _make_grey_halo_image(tmp_path: Path) -> Path:

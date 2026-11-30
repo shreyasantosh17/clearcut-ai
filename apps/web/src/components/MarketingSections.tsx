@@ -12,13 +12,13 @@ import {
   Zap,
 } from "lucide-react";
 import { BrandMark } from "./Header";
+import { MAX_UPLOAD_SIZE_MB } from "@/lib/config";
 
 const STEPS = [
   {
     step: "01",
     title: "Upload your photo",
-    description:
-      "Drop in any JPEG, PNG, or WEBP photo up to 10 MB.",
+    description: `Drop in any JPEG, PNG, or WEBP photo up to ${MAX_UPLOAD_SIZE_MB} MB.`,
     badge: "JPEG · PNG · WEBP",
     icon: Upload,
   },

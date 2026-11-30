@@ -92,5 +92,8 @@ Open **`http://localhost:3000`** in your browser.
 ## Deployment Notes
 
 - Set `NEXT_PUBLIC_API_BASE_URL` on the frontend to your deployed FastAPI API URL, and set `FRONTEND_ORIGIN` / `CORS_ORIGINS` on the backend to your frontend origin.
-- Pre-download or mount the `rembg` model cache (`~/.rembg` / `U2NET_HOME`) in your backend container image so the first production request does not wait on a `170 MB` download.
-- Run behind HTTPS with reverse-proxy body size limits matching `MAX_UPLOAD_SIZE_MB`, and consider Redis + worker queues for high concurrency.
+- When deploying both apps on **Vercel Hobby**:
+  - Create two Vercel projects from this repository (`Root Directory`: `apps/web` and `apps/api`).
+  - On `VERCEL=1`, backend temporary storage (`LOCAL_STORAGE_PATH=/tmp/clearcut_uploads`) and model/JIT caches (`REMBG_HOME=/tmp/.rembg`, `U2NET_HOME=/tmp/.rembg`, `NUMBA_CACHE_DIR=/tmp/.numba`) automatically use writable `/tmp`, while upload limits automatically adjust to `4 MB` / `2560 px` (matching Vercel Hobby's `4.5 MB` request body cap and `2 GB` instance RAM).
+  - Set `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` on the backend Vercel project if the uncompressed Python dependency bundle approaches `500 MB`.
+- On container hosts with persistent disks or larger memory, you can pre-cache `~/.rembg` in the image and keep `MAX_UPLOAD_SIZE_MB=10` and `MAX_IMAGE_WIDTH=4096`.

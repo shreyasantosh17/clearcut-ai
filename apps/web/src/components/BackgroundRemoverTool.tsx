@@ -62,7 +62,7 @@ const SAMPLE_IMAGES = [
 
 const HERO_SPECS = [
   "JPEG, PNG, WEBP",
-  "Up to 10 MB",
+  `Up to ${MAX_UPLOAD_SIZE_MB} MB`,
   "Transparent PNG output",
 ];
 
