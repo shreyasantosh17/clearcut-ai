@@ -108,7 +108,7 @@ async function encodeWithinUploadLimit(
   preferAlpha: boolean,
   originalMime: string
 ): Promise<{ blob: Blob; width: number; height: number; mimeType: string }> {
-  const safeByteTarget = Math.floor(MAX_UPLOAD_SIZE_BYTES * 0.96);
+  const safeByteTarget = Math.floor(MAX_UPLOAD_SIZE_BYTES * 0.94);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -138,7 +138,7 @@ async function encodeWithinUploadLimit(
   }
 
   const candidateMime = preferAlpha ? "image/webp" : "image/jpeg";
-  const qualitySteps = [0.94, 0.88, 0.8];
+  const qualitySteps = [0.95, 0.9, 0.84];
 
   for (let scaleAttempt = 0; scaleAttempt < 4; scaleAttempt += 1) {
     if (scaleAttempt > 0) {

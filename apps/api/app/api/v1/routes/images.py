@@ -92,9 +92,17 @@ async def remove_image_background(
 
     storage = get_storage_service()
     remover = get_background_remover()
+    input_format = validated.format_name
+    input_width = validated.width
+    input_height = validated.height
+    upload_ext = validated.extension
+    upload_payload = [validated.data]
+    del validated
 
     def _process_in_temp_storage() -> tuple[bytes, dict[str, Any]]:
-        with storage.temporary_upload(validated.data, validated.extension) as temp_path:
+        payload_bytes = upload_payload.pop()
+        with storage.temporary_upload(payload_bytes, upload_ext) as temp_path:
+            del payload_bytes
             timed_fn = getattr(remover, "remove_background_with_timings", None)
             if callable(timed_fn):
                 return timed_fn(temp_path)
@@ -106,9 +114,9 @@ async def remove_image_background(
         total_ms = (time.perf_counter() - request_start) * 1000.0
         logger.warning(
             "Background removal failed for %s (%dx%d) x_vercel_id=%s total_ms=%.2f.",
-            validated.format_name,
-            validated.width,
-            validated.height,
+            input_format,
+            input_width,
+            input_height,
             x_vercel_id,
             total_ms,
         )
@@ -122,9 +130,9 @@ async def remove_image_background(
         "model_name": stage_timings.get("model_name"),
         "fallback_used": bool(stage_timings.get("fallback_used", False)),
         "x_vercel_id": x_vercel_id,
-        "input_format": validated.format_name,
-        "input_width": validated.width,
-        "input_height": validated.height,
+        "input_format": input_format,
+        "input_width": input_width,
+        "input_height": input_height,
         "input_bytes": input_bytes,
         "output_bytes": len(png_bytes),
         "timings_ms": {

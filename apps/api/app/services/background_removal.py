@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+import gc
 from io import BytesIO
 import os
 from pathlib import Path
@@ -6,7 +8,7 @@ import time
 from typing import Any, Protocol
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.core.config import settings
 
@@ -93,6 +95,182 @@ class _TimedOrtSessionProxy:
         return getattr(self._inner_session, name)
 
 
+@dataclass(frozen=True, slots=True)
+class _DirectModelSpec:
+    """Model weight source and normalization constants matching rembg."""
+
+    url: str
+    md5: str
+    mean: tuple[float, float, float]
+    std: tuple[float, float, float]
+    input_size: tuple[int, int]
+
+
+_DIRECT_MODELS: dict[str, _DirectModelSpec] = {
+    "isnet-general-use": _DirectModelSpec(
+        url="https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
+        md5="md5:fc16ebd8b0c10d971d3513d564d01e29",
+        mean=(0.5, 0.5, 0.5),
+        std=(1.0, 1.0, 1.0),
+        input_size=(1024, 1024),
+    ),
+    "u2netp": _DirectModelSpec(
+        url="https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+        md5="md5:8e83ca70e441ab06c318d82300c84806",
+        mean=(0.485, 0.456, 0.406),
+        std=(0.229, 0.224, 0.225),
+        input_size=(320, 320),
+    ),
+}
+
+
+def _rembg_root_dirs() -> tuple[Path, Path]:
+    """Resolve model cache root directories consistently with rembg."""
+    legacy_root = Path(
+        os.path.expanduser(
+            os.getenv("U2NET_HOME")
+            or os.path.join(os.getenv("XDG_DATA_HOME", "~"), ".u2net")
+        )
+    )
+    if os.getenv("U2NET_HOME"):
+        rembg_root = legacy_root
+    else:
+        xdg = os.getenv("XDG_DATA_HOME")
+        default_rembg = os.path.join(xdg, "rembg") if xdg else os.path.join("~", ".rembg")
+        rembg_root = Path(os.path.expanduser(os.getenv("REMBG_HOME", default_rembg)))
+    return rembg_root, legacy_root
+
+
+def _resolve_existing_model_path(target_model: str) -> Path | None:
+    """Return an existing cached ONNX file path for target_model, or None."""
+    rembg_root, legacy_root = _rembg_root_dirs()
+    fname = f"{target_model}.onnx"
+    candidates = [
+        rembg_root / "models" / target_model / fname,
+        legacy_root / fname,
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
+
+
+def _download_direct_model(target_model: str) -> Path:
+    """Download ONNX weights via pooch when not cached on disk."""
+    existing = _resolve_existing_model_path(target_model)
+    if existing is not None:
+        return existing
+
+    spec = _DIRECT_MODELS[target_model]
+    rembg_root, _ = _rembg_root_dirs()
+    model_dir = rembg_root / "models" / target_model
+    model_dir.mkdir(parents=True, exist_ok=True)
+    known_hash = None if os.getenv("MODEL_CHECKSUM_DISABLED") is not None else spec.md5
+
+    import pooch
+
+    pooch.retrieve(
+        spec.url,
+        known_hash,
+        fname=f"{target_model}.onnx",
+        path=str(model_dir),
+        progressbar=False,
+    )
+    return model_dir / f"{target_model}.onnx"
+
+
+class _DirectOrtSession:
+    """Lightweight ONNX Runtime session matching rembg ISNet/U2NetP without pymatting/numba."""
+
+    def __init__(
+        self,
+        model_name: str,
+        sess_opts: Any,
+        providers: list[str] | None = None,
+    ) -> None:
+        import onnxruntime as ort
+
+        self.model_name = model_name
+        self._spec = _DIRECT_MODELS[model_name]
+        model_path = _download_direct_model(model_name)
+        self.inner_session = ort.InferenceSession(
+            str(model_path),
+            sess_options=sess_opts,
+            providers=providers or ["CPUExecutionProvider"],
+        )
+        self._input_name = self.inner_session.get_inputs()[0].name
+
+    def normalize(self, img: Image.Image) -> dict[str, np.ndarray]:
+        rgb = img.convert("RGB")
+        resized = rgb.resize(self._spec.input_size, Image.Resampling.LANCZOS)
+        if rgb is not img:
+            rgb.close()
+        ary = np.array(resized)
+        resized.close()
+        max_val = max(float(np.max(ary)), 1e-6)
+        ary_norm = ary / max_val
+        del ary
+
+        h, w = ary_norm.shape[0], ary_norm.shape[1]
+        tmp = np.zeros((h, w, 3), dtype=np.float64)
+        for idx in range(3):
+            tmp[:, :, idx] = (ary_norm[:, :, idx] - self._spec.mean[idx]) / self._spec.std[idx]
+        del ary_norm
+
+        chw = tmp.transpose((2, 0, 1))
+        tensor = np.expand_dims(chw, 0).astype(np.float32)
+        del tmp, chw
+        return {self._input_name: tensor}
+
+    def predict(self, img: Image.Image) -> list[Image.Image]:
+        inputs = self.normalize(img)
+        ort_outs = self.inner_session.run(None, inputs)
+        del inputs
+        pred = ort_outs[0][:, 0, :, :]
+        del ort_outs
+
+        ma = float(np.max(pred))
+        mi = float(np.min(pred))
+        denom = ma - mi
+        scaled = (pred - mi) / denom if denom > 1e-12 else np.zeros_like(pred)
+        del pred
+
+        squeezed = np.squeeze(scaled)
+        del scaled
+        mask_u8 = (squeezed * 255).astype("uint8")
+        del squeezed
+
+        mask_small = Image.fromarray(mask_u8, mode="L")
+        del mask_u8
+        mask = mask_small.resize(img.size, Image.Resampling.LANCZOS)
+        mask_small.close()
+        return [mask]
+
+
+def _direct_new_session(
+    model_name: str,
+    providers: list[str] | None = None,
+    sess_opts: Any = None,
+) -> _DirectOrtSession:
+    if sess_opts is None:
+        import onnxruntime as ort
+
+        sess_opts = ort.SessionOptions()
+    return _DirectOrtSession(model_name, sess_opts=sess_opts, providers=providers)
+
+
+def _direct_remove(img: Image.Image, session: Any) -> Image.Image:
+    fixed = ImageOps.exif_transpose(img)
+    mask = session.predict(fixed)[0]
+    empty = Image.new("RGBA", fixed.size, 0)
+    cutout = Image.composite(fixed, empty, mask)
+    empty.close()
+    mask.close()
+    if fixed is not img:
+        fixed.close()
+    return cutout
+
+
 class RembgBackgroundRemover:
     """CPU background remover backed by rembg and ONNX Runtime with lazy fallback."""
 
@@ -162,8 +340,15 @@ class RembgBackgroundRemover:
         return sess_opts
 
     def _load_rembg_api(self) -> tuple[Any, Any]:
-        """Lazily import rembg so app startup and /health stay fast."""
+        """Load direct ONNX Runtime inference for built-in models, avoiding heavy unused rembg imports."""
         configure_serverless_caches()
+        primary_direct = self._model_name in _DIRECT_MODELS
+        fallback_direct = (
+            not self._fallback_model_name or self._fallback_model_name in _DIRECT_MODELS
+        )
+        if primary_direct and fallback_direct:
+            return _direct_new_session, _direct_remove
+
         from rembg import new_session, remove
 
         return new_session, remove
@@ -172,6 +357,13 @@ class RembgBackgroundRemover:
         self, target_model: str, new_session_fn: Any
     ) -> tuple[bool, float]:
         """Download model weights separately when missing so cold download time is observable."""
+        if new_session_fn is _direct_new_session and target_model in _DIRECT_MODELS:
+            if _resolve_existing_model_path(target_model) is not None:
+                return False, 0.0
+            download_start = time.perf_counter()
+            _download_direct_model(target_model)
+            return True, (time.perf_counter() - download_start) * 1000.0
+
         if not getattr(new_session_fn, "__module__", "").startswith("rembg."):
             return False, 0.0
 
@@ -260,8 +452,10 @@ class RembgBackgroundRemover:
                 )
 
             # Release any previous model before loading another so both do not occupy RAM together
-            self._active_session = None
-            self._active_model_name = None
+            if self._active_session is not None:
+                self._active_session = None
+                self._active_model_name = None
+                gc.collect()
 
             import_start = time.perf_counter()
             new_session_fn, remove_fn = self._load_rembg_api()
@@ -351,6 +545,7 @@ class RembgBackgroundRemover:
                     with self._session_lock:
                         self._active_session = None
                         self._active_model_name = None
+                    gc.collect()
 
                     used_model = self._fallback_model_name
                     fallback_used = True
@@ -358,23 +553,33 @@ class RembgBackgroundRemover:
                         source_rgba, self._fallback_model_name
                     )
 
+                if source_rgba is not result_img:
+                    source_rgba.close()
+                del source_rgba
+
                 if self._cleanup_shadow_halos:
                     cleanup_start = time.perf_counter()
-                    result_img = _cleanup_shadow_halos(result_img)
+                    cleaned = _cleanup_shadow_halos(result_img)
+                    if cleaned is not result_img:
+                        result_img.close()
+                        result_img = cleaned
                     run_metrics["postprocess_ms"] += (
                         time.perf_counter() - cleanup_start
                     ) * 1000.0
 
                 cal_start = time.perf_counter()
-                result_img = _calibrate_alpha_tails(result_img)
+                calibrated = _calibrate_alpha_tails(result_img)
+                if calibrated is not result_img:
+                    result_img.close()
+                    result_img = calibrated
                 run_metrics["postprocess_ms"] += (
                     time.perf_counter() - cal_start
                 ) * 1000.0
 
-                del source_rgba
-
                 png_start = time.perf_counter()
                 png_bytes = self._encode_png_within_limit(result_img)
+                result_img.close()
+                del result_img
                 png_encode_ms = (time.perf_counter() - png_start) * 1000.0
 
                 timings = {
@@ -415,13 +620,18 @@ class RembgBackgroundRemover:
             next_w = max(1, int(width * 0.82))
             next_h = max(1, int(height * 0.82))
             resized = current.resize((next_w, next_h), Image.Resampling.LANCZOS)
+            if current is not result_img:
+                current.close()
             step_buffer = BytesIO()
             resized.save(step_buffer, format="PNG", optimize=True, compress_level=9)
             png_bytes = step_buffer.getvalue()
+            step_buffer.close()
             current = resized
             if len(png_bytes) <= max_bytes:
                 break
 
+        if current is not result_img:
+            current.close()
         return png_bytes
 
     def remove_background_from_file(self, image_path: Path) -> bytes:

@@ -6,9 +6,16 @@ const configuredApiBaseUrl =
 export const API_BASE_URL =
   configuredApiBaseUrl || (IS_VERCEL_BUILD ? "" : "http://127.0.0.1:8000");
 
-export const REMOVE_BACKGROUND_ENDPOINT = API_BASE_URL
-  ? `${API_BASE_URL}/api/v1/images/remove-background`
-  : "";
+// On Vercel builds, route through the same-origin Next.js rewrite so platform 500/504/413
+// responses preserve exact HTTP status codes instead of triggering opaque browser CORS blocks.
+export const REMOVE_BACKGROUND_ENDPOINT =
+  IS_VERCEL_BUILD && configuredApiBaseUrl
+    ? "/api/proxy/v1/images/remove-background"
+    : API_BASE_URL
+      ? `${API_BASE_URL}/api/v1/images/remove-background`
+      : "";
+
+export const REQUEST_TIMEOUT_MS = 55_000;
 
 const parsedMaxMb = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_SIZE_MB);
 export const MAX_UPLOAD_SIZE_MB =

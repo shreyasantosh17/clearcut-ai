@@ -21,8 +21,8 @@ def _default_max_upload_size_mb() -> int:
 
 
 def _default_max_image_dimension() -> int:
-    # Cap dimensions on 2 GB serverless instances while keeping 4096 px locally
-    return 2560 if _is_vercel() else 4096
+    # Cap dimensions on 2 GB serverless instances to prevent OOM while keeping 4096 px locally
+    return 2048 if _is_vercel() else 4096
 
 
 def _default_local_storage_path() -> str:
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     CORS_ORIGIN_REGEX: str | None = None
 
-    # Upload security & image limits (10 MB / 4096 px locally; 4 MB / 2560 px on Vercel)
+    # Upload security & image limits (10 MB / 4096 px locally; 4 MB / 2048 px on Vercel)
     MAX_UPLOAD_SIZE_MB: int = Field(default_factory=_default_max_upload_size_mb)
     MAX_IMAGE_WIDTH: int = Field(default_factory=_default_max_image_dimension)
     MAX_IMAGE_HEIGHT: int = Field(default_factory=_default_max_image_dimension)

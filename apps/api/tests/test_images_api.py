@@ -223,8 +223,8 @@ def test_vercel_serverless_defaults_and_caches(monkeypatch: pytest.MonkeyPatch) 
 
     vercel_settings = Settings(_env_file=None)
     assert vercel_settings.MAX_UPLOAD_SIZE_MB == 4
-    assert vercel_settings.MAX_IMAGE_WIDTH == 2560
-    assert vercel_settings.MAX_IMAGE_HEIGHT == 2560
+    assert vercel_settings.MAX_IMAGE_WIDTH == 2048
+    assert vercel_settings.MAX_IMAGE_HEIGHT == 2048
     assert vercel_settings.LOCAL_STORAGE_PATH == "/tmp/clearcut_uploads"
     assert vercel_settings.resolved_local_storage_path.as_posix() == "/tmp/clearcut_uploads"
     assert vercel_settings.AI_ORT_INTRA_OP_THREADS == 2
@@ -541,4 +541,55 @@ def test_alpha_tail_calibration_removes_bleed_and_preserves_soft_edges(
         assert out_img.getpixel((0, 0)) == (0, 0, 0, 0)
         assert out_img.getpixel((1, 0))[3] == 120
         assert out_img.getpixel((4, 4))[3] == 255
+
+
+def test_direct_loader_avoids_heavy_rembg_bg_imports_for_built_in_models() -> None:
+    import sys
+    from app.services.background_removal import _direct_new_session, _direct_remove
+
+    remover = RembgBackgroundRemover()
+    new_session_fn, remove_fn = remover._load_rembg_api()
+    assert new_session_fn is _direct_new_session
+    assert remove_fn is _direct_remove
+    assert "pymatting" not in sys.modules
+    assert "numba" not in sys.modules
+
+
+def test_direct_ort_session_normalize_and_predict_contract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import numpy as np
+    from app.services.background_removal import _DirectOrtSession, _direct_remove
+
+    class _MockInput:
+        name = "input.1"
+
+    class _MockOrt:
+        def get_inputs(self):
+            return [_MockInput()]
+
+        def run(self, _output_names, inputs):
+            tensor = inputs["input.1"]
+            assert tensor.shape == (1, 3, 1024, 1024)
+            assert tensor.dtype == np.float32
+            out = np.zeros((1, 1, 1024, 1024), dtype=np.float32)
+            out[:, :, 256:768, 256:768] = 1.0
+            return [out]
+
+    monkeypatch.setattr(
+        "app.services.background_removal._download_direct_model",
+        lambda _name: Path("dummy.onnx"),
+    )
+    monkeypatch.setattr(
+        "onnxruntime.InferenceSession",
+        lambda *args, **kwargs: _MockOrt(),
+    )
+
+    session = _DirectOrtSession("isnet-general-use", sess_opts=object())
+    src = Image.new("RGBA", (64, 48), (249, 115, 22, 255))
+    cutout = _direct_remove(src, session)
+    assert cutout.size == (64, 48)
+    assert cutout.mode == "RGBA"
+    assert cutout.getpixel((0, 0))[3] == 0
+    assert cutout.getpixel((32, 24))[3] == 255
 
