@@ -1,8 +1,14 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
-  "http://127.0.0.1:8000";
+export const IS_VERCEL_BUILD = process.env.NEXT_PUBLIC_IS_VERCEL === "true";
 
-export const REMOVE_BACKGROUND_ENDPOINT = `${API_BASE_URL}/api/v1/images/remove-background`;
+const configuredApiBaseUrl =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "") || "";
+
+export const API_BASE_URL =
+  configuredApiBaseUrl || (IS_VERCEL_BUILD ? "" : "http://127.0.0.1:8000");
+
+export const REMOVE_BACKGROUND_ENDPOINT = API_BASE_URL
+  ? `${API_BASE_URL}/api/v1/images/remove-background`
+  : "";
 
 const parsedMaxMb = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_SIZE_MB);
 export const MAX_UPLOAD_SIZE_MB =

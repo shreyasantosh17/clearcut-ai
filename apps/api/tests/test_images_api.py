@@ -1,4 +1,6 @@
 from io import BytesIO
+import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -208,6 +210,9 @@ def test_ai_config_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert fresh.MAX_IMAGE_WIDTH == 4096
     assert fresh.MAX_IMAGE_HEIGHT == 4096
     assert fresh.LOCAL_STORAGE_PATH == "./local_storage"
+    assert fresh.AI_ORT_INTRA_OP_THREADS == 0
+    assert fresh.AI_ORT_INTER_OP_THREADS == 1
+    assert fresh.AI_ORT_ALLOW_SPINNING is False
 
 
 def test_vercel_serverless_defaults_and_caches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -222,6 +227,9 @@ def test_vercel_serverless_defaults_and_caches(monkeypatch: pytest.MonkeyPatch) 
     assert vercel_settings.MAX_IMAGE_HEIGHT == 2560
     assert vercel_settings.LOCAL_STORAGE_PATH == "/tmp/clearcut_uploads"
     assert vercel_settings.resolved_local_storage_path.as_posix() == "/tmp/clearcut_uploads"
+    assert vercel_settings.AI_ORT_INTRA_OP_THREADS == 2
+    assert vercel_settings.AI_ORT_INTER_OP_THREADS == 1
+    assert vercel_settings.AI_ORT_ALLOW_SPINNING is False
 
     configure_serverless_caches()
     import os
@@ -246,7 +254,7 @@ def test_rembg_uses_isnet_primary_without_loading_fallback(
     loaded_models: list[str] = []
     input_path = _make_grey_halo_image(tmp_path)
 
-    def fake_new_session(model_name: str, providers=None):
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
         loaded_models.append(model_name)
         return {"model": model_name}
 
@@ -270,7 +278,7 @@ def test_rembg_falls_back_lazily_when_primary_session_fails(
     loaded_models: list[str] = []
     input_path = _make_grey_halo_image(tmp_path)
 
-    def fake_new_session(model_name: str, providers=None):
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
         loaded_models.append(model_name)
         if model_name == "isnet-general-use":
             raise RuntimeError("Primary model failed to load")
@@ -299,7 +307,7 @@ def test_rembg_falls_back_when_primary_inference_fails(
     loaded_models: list[str] = []
     input_path = _make_grey_halo_image(tmp_path)
 
-    def fake_new_session(model_name: str, providers=None):
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
         loaded_models.append(model_name)
         return {"model": model_name}
 
@@ -323,7 +331,7 @@ def test_rembg_raises_when_primary_and_fallback_fail(
 ) -> None:
     input_path = _make_grey_halo_image(tmp_path)
 
-    def fake_new_session(model_name: str, providers=None):
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
         raise RuntimeError(f"Failed: {model_name}")
 
     remover = RembgBackgroundRemover()
@@ -342,11 +350,195 @@ def test_rembg_optional_shadow_cleanup_only_when_enabled(
     monkeypatch.setattr(
         remover,
         "_load_rembg_api",
-        lambda: (lambda m, providers=None: {"model": m}, lambda img, session=None: img.copy()),
+        lambda: (
+            lambda m, providers=None, sess_opts=None: {"model": m},
+            lambda img, session=None: img.copy(),
+        ),
     )
 
     out_bytes = remover.remove_background_from_file(input_path)
     with Image.open(BytesIO(out_bytes)) as out_img:
         assert out_img.getpixel((0, 0))[3] == 0
         assert out_img.getpixel((10, 10))[:3] == (242, 92, 26)
+
+
+def test_ort_session_options_respect_vercel_and_local_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import onnxruntime as ort
+
+    captured: dict[str, object] = {}
+    input_path = _make_grey_halo_image(tmp_path)
+
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
+        captured["providers"] = providers
+        captured["sess_opts"] = sess_opts
+        return {"model": model_name}
+
+    monkeypatch.setattr(settings, "AI_ORT_INTRA_OP_THREADS", 2)
+    monkeypatch.setattr(settings, "AI_ORT_INTER_OP_THREADS", 1)
+    monkeypatch.setattr(settings, "AI_ORT_ALLOW_SPINNING", False)
+
+    remover = RembgBackgroundRemover()
+    monkeypatch.setattr(
+        remover,
+        "_load_rembg_api",
+        lambda: (fake_new_session, lambda img, session=None: img.copy()),
+    )
+    remover.remove_background_from_file(input_path)
+
+    sess_opts = captured["sess_opts"]
+    assert captured["providers"] == ["CPUExecutionProvider"]
+    assert isinstance(sess_opts, ort.SessionOptions)
+    assert sess_opts.intra_op_num_threads == 2
+    assert sess_opts.inter_op_num_threads == 1
+    assert sess_opts.get_session_config_entry("session.intra_op.allow_spinning") == "0"
+    assert sess_opts.graph_optimization_level == ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+
+    monkeypatch.setattr(settings, "AI_ORT_INTRA_OP_THREADS", 4)
+    monkeypatch.setattr(settings, "AI_ORT_ALLOW_SPINNING", True)
+    custom_opts = RembgBackgroundRemover()._build_ort_session_options()
+    assert custom_opts.intra_op_num_threads == 4
+    assert custom_opts.get_session_config_entry("session.intra_op.allow_spinning") == "1"
+
+
+@pytest.mark.anyio
+async def test_remove_background_logs_timings_cold_and_warm_with_vercel_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class _FakeInnerSession:
+        def run(self, _output_names, _inputs):
+            return ["mask"]
+
+    class _FakeRembgSession:
+        def __init__(self) -> None:
+            self.inner_session = _FakeInnerSession()
+
+        def normalize(self, img: Image.Image):
+            return {"input": img.size}
+
+    def fake_new_session(model_name: str, providers=None, sess_opts=None):
+        return _FakeRembgSession()
+
+    def fake_remove(img: Image.Image, session=None):
+        _ = session.normalize(img)
+        _ = session.inner_session.run(None, {})
+        return img.copy()
+
+    remover = RembgBackgroundRemover()
+    monkeypatch.setattr(remover, "_load_rembg_api", lambda: (fake_new_session, fake_remove))
+
+    temp_storage = LocalTempStorageService(tmp_path / "uploads")
+    monkeypatch.setattr(images_route, "get_storage_service", lambda: temp_storage)
+    monkeypatch.setattr(images_route, "get_background_remover", lambda: remover)
+
+    payload = _make_image_bytes("PNG")
+    caplog.set_level(logging.INFO, logger="app")
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+    ) as async_client:
+        res_cold = await async_client.post(
+            "/api/v1/images/remove-background",
+            files={"file": ("sample.png", payload, "image/png")},
+            headers={"X-Vercel-Id": "bom1::iad1::cold-123"},
+        )
+        res_warm = await async_client.post(
+            "/api/v1/images/remove-background",
+            files={"file": ("sample.png", payload, "image/png")},
+            headers={"X-Vercel-Id": "bom1::iad1::warm-456"},
+        )
+
+    assert res_cold.status_code == 200
+    assert res_warm.status_code == 200
+
+    perf_records = [
+        json.loads(record.getMessage().split("remove_background_perf ", 1)[1])
+        for record in caplog.records
+        if record.getMessage().startswith("remove_background_perf ")
+    ]
+    assert len(perf_records) == 2
+
+    cold_log, warm_log = perf_records
+    assert cold_log["cold_start"] is True
+    assert cold_log["x_vercel_id"] == "bom1::iad1::cold-123"
+    assert cold_log["model_name"] == "isnet-general-use"
+    assert cold_log["fallback_used"] is False
+
+    assert warm_log["cold_start"] is False
+    assert warm_log["x_vercel_id"] == "bom1::iad1::warm-456"
+    assert warm_log["timings_ms"]["model_import"] == 0.0
+    assert warm_log["timings_ms"]["model_download"] == 0.0
+    assert warm_log["timings_ms"]["session_init"] == 0.0
+
+    expected_keys = {
+        "upload_read",
+        "validation_decode",
+        "model_import",
+        "model_download",
+        "session_init",
+        "preprocess",
+        "onnx_inference",
+        "postprocess",
+        "png_encode",
+        "total",
+    }
+    assert set(cold_log["timings_ms"].keys()) == expected_keys
+    assert set(warm_log["timings_ms"].keys()) == expected_keys
+    assert all(val >= 0.0 for val in cold_log["timings_ms"].values())
+    assert all(val >= 0.0 for val in warm_log["timings_ms"].values())
+
+
+def test_cors_allow_origins_normalizes_whitespace_and_trailing_slashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FRONTEND_ORIGIN", " https://clearcut-ai-izd4.vercel.app/ ")
+    configured = Settings(_env_file=None)
+    assert configured.cors_allow_origins[0] == "https://clearcut-ai-izd4.vercel.app"
+
+
+def test_encode_png_within_limit_compresses_or_scales_when_capped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(7)
+    noisy = rng.integers(0, 255, size=(900, 900, 4), dtype=np.uint8)
+    img = Image.fromarray(noisy, mode="RGBA")
+
+    monkeypatch.setattr(settings, "MAX_RESPONSE_PNG_BYTES", 1_200_000)
+    out_bytes = RembgBackgroundRemover()._encode_png_within_limit(img)
+    assert len(out_bytes) <= 1_200_000
+    with Image.open(BytesIO(out_bytes)) as parsed:
+        assert parsed.format == "PNG"
+        assert parsed.mode == "RGBA"
+
+
+def test_alpha_tail_calibration_removes_bleed_and_preserves_soft_edges(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    img = Image.new("RGBA", (8, 8), (200, 120, 60, 248))
+    img.putpixel((0, 0), (140, 140, 140, 4))  # sub-visible haze -> 0
+    img.putpixel((1, 0), (180, 100, 50, 120))  # soft edge / hair strand -> preserved
+    path = tmp_path / "alpha_tails.png"
+    img.save(path, format="PNG")
+
+    remover = RembgBackgroundRemover()
+    monkeypatch.setattr(
+        remover,
+        "_load_rembg_api",
+        lambda: (
+            lambda m, providers=None, sess_opts=None: {"model": m},
+            lambda src, session=None: src.copy(),
+        ),
+    )
+
+    out_bytes = remover.remove_background_from_file(path)
+    with Image.open(BytesIO(out_bytes)) as out_img:
+        assert out_img.getpixel((0, 0)) == (0, 0, 0, 0)
+        assert out_img.getpixel((1, 0))[3] == 120
+        assert out_img.getpixel((4, 4))[3] == 255
 

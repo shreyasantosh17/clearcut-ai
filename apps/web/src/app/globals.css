@@ -4,6 +4,7 @@
   --background: #09090b;
   --foreground: #fafafa;
   --surface: #111116;
+  --surface-elevated: #16161d;
   --accent: #f97316;
   --accent-hover: #ea580c;
   --muted: #a1a1aa;
@@ -32,12 +33,12 @@ body {
 }
 
 .checkerboard-dark {
-  background-color: #16161c;
+  background-color: #14141a;
   background-image:
-    linear-gradient(45deg, #21212a 25%, transparent 25%),
-    linear-gradient(-45deg, #21212a 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #21212a 75%),
-    linear-gradient(-45deg, transparent 75%, #21212a 75%);
+    linear-gradient(45deg, #20202a 25%, transparent 25%),
+    linear-gradient(-45deg, #20202a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #20202a 75%),
+    linear-gradient(-45deg, transparent 75%, #20202a 75%);
   background-size: 20px 20px;
   background-position:
     0 0,
@@ -46,19 +47,56 @@ body {
     -10px 0;
 }
 
-.checkerboard-bg {
-  background-color: #ffffff;
+.checkerboard-light {
+  background-color: #f4f4f6;
   background-image:
-    linear-gradient(45deg, #ededed 25%, transparent 25%),
-    linear-gradient(-45deg, #ededed 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #ededed 75%),
-    linear-gradient(-45deg, transparent 75%, #ededed 75%);
+    linear-gradient(45deg, #e2e2e7 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e2e7 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e2e7 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e2e7 75%);
   background-size: 20px 20px;
   background-position:
     0 0,
     0 10px,
     10px -10px,
     -10px 0;
+}
+
+/* Custom tactile studio range slider */
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f97316;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.studio-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f97316;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.45);
+  cursor: pointer;
 }
 
 @keyframes studio-scan {
@@ -66,14 +104,14 @@ body {
     transform: translateY(-100%);
   }
   100% {
-    transform: translateY(360%);
+    transform: translateY(380%);
   }
 }
 
 @keyframes studio-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -81,12 +119,25 @@ body {
   }
 }
 
+@keyframes studio-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 .animate-studio-scan {
-  animation: studio-scan 2.2s ease-in-out infinite;
+  animation: studio-scan 2.1s ease-in-out infinite;
 }
 
 .animate-studio-fade-up {
   animation: studio-fade-up 0.28s ease-out both;
+}
+
+.animate-studio-shimmer {
+  animation: studio-shimmer 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -95,7 +146,8 @@ body {
   }
 
   .animate-studio-scan,
-  .animate-studio-fade-up {
+  .animate-studio-fade-up,
+  .animate-studio-shimmer {
     animation: none;
   }
 }
